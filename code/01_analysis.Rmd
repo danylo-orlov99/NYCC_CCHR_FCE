@@ -1,0 +1,199 @@
+---
+title: "CCHR Data Analysis (2016-2025)"
+author: "Danylo Orlov"
+date: "`r Sys.Date()`"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+
+# Libraries
+library(readxl)
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(scales)
+```
+
+```{r load-data}
+# Load the dataset
+cchr_data <- read_excel("../data/input/CCHR_Data_20162025.xlsx")
+```
+
+***
+
+## Part 1: Overall Inquiries vs. Protected Class Inquiries vs. Total Claims
+
+### 1A. Raw Volume Trends
+
+```{r part1-prep}
+part1_data <- cchr_data %>%
+  select(FISCAL_YEAR, TOTAL_INQUIRIES, PROTECTED_CLASS_INQUIRIES, TOTAL_CLAIMS) %>%
+  pivot_longer(
+    cols = -FISCAL_YEAR, 
+    names_to = "Metric", 
+    values_to = "Count"
+  ) %>%
+  mutate(Metric = factor(Metric, 
+                         levels = c("TOTAL_INQUIRIES", "PROTECTED_CLASS_INQUIRIES", "TOTAL_CLAIMS"),
+                         labels = c("Total Inquiries", "Protected Class Inquiries", "Total Claims")))
+```
+
+```{r part1-lineplot, fig.width=9, fig.height=5}
+p1_vol_line <- ggplot(part1_data, aes(x = FISCAL_YEAR, y = Count, color = Metric)) +
+  geom_line(linewidth = 1.2) +
+  geom_point(size = 3) +
+  scale_x_continuous(breaks = 2016:2025) +
+  theme_minimal() +
+  labs(
+    title = "Volume Trend: Inquiries and Claims Over Time (2016 - 2025)",
+    x = "Fiscal Year",
+    y = "Total Count",
+    color = "Category"
+  ) +
+  theme(legend.position = "bottom")
+
+print(p1_vol_line)
+ggsave("../visuals/part_1_volume_trend_line.png", plot = p1_vol_line, width = 9, height = 5, bg = "white")
+```
+
+```{r part1-barplot, fig.width=9, fig.height=5}
+p1_vol_bar <- ggplot(part1_data, aes(x = factor(FISCAL_YEAR), y = Count, fill = Metric)) +
+  geom_bar(stat = "identity", position = "dodge", color = "black", alpha = 0.8) +
+  theme_minimal() +
+  labs(
+    title = "Volume Funnel: Total Inquiries to Protected Class to Claims",
+    x = "Fiscal Year",
+    y = "Total Count",
+    fill = "Category"
+  ) +
+  theme(legend.position = "bottom")
+
+print(p1_vol_bar)
+ggsave("../visuals/part_1_volume_funnel_bar.png", plot = p1_vol_bar, width = 9, height = 5, bg = "white")
+```
+
+### 1B. Proportion/Conversion Trends
+
+```{r part1-proportions, fig.width=9, fig.height=5}
+part1_rates <- cchr_data %>%
+  mutate(
+    `Protected Inquiries (% of Total)` = PROTECTED_CLASS_INQUIRIES / TOTAL_INQUIRIES,
+    `Claims (% of Protected Inquiries)` = TOTAL_CLAIMS / PROTECTED_CLASS_INQUIRIES
+  ) %>%
+  select(FISCAL_YEAR, `Protected Inquiries (% of Total)`, `Claims (% of Protected Inquiries)`) %>%
+  pivot_longer(cols = -FISCAL_YEAR, names_to = "Conversion_Type", values_to = "Rate")
+
+p1_conv_line <- ggplot(part1_rates, aes(x = FISCAL_YEAR, y = Rate, color = Conversion_Type)) +
+  geom_line(linewidth = 1.2) +
+  geom_point(size = 3) +
+  scale_x_continuous(breaks = 2016:2025) +
+  scale_y_continuous(labels = scales::percent_format(accuracy = 1)) + 
+  scale_color_manual(values = c("Protected Inquiries (% of Total)" = "#8B0000", 
+                                "Claims (% of Protected Inquiries)" = "#2E8B57")) +
+  theme_minimal() +
+  labs(
+    title = "Conversion Rates: Proportion of Inquiries Advancing Through the Funnel",
+    subtitle = "Tracking what % of inquiries are protected, and what % of protected inquiries become claims.",
+    x = "Fiscal Year",
+    y = "Conversion Rate (%)",
+    color = "Proportion Metric"
+  ) +
+  theme(legend.position = "bottom")
+
+print(p1_conv_line)
+ggsave("../visuals/part_1_conversion_rate_line.png", plot = p1_conv_line, width = 9, height = 5, bg = "white")
+```
+
+***
+
+## Part 2: Fair Chance Employment (FCE) Funnel
+
+### 2A. Raw FCE Volume Trends
+
+```{r part2-prep}
+part2_data <- cchr_data %>%
+  mutate(
+    FCE_INQUIRIES = ARREST_INQUIRIES + CONVICTION_INQUIRIES,
+    FCE_CLAIMS = ARREST_CLAIMS + CONVICTION_CLAIMS
+  ) %>%
+  select(FISCAL_YEAR, FCE_INQUIRIES, FCE_CLAIMS) %>%
+  pivot_longer(
+    cols = -FISCAL_YEAR, 
+    names_to = "Metric", 
+    values_to = "Count"
+  ) %>%
+  mutate(Metric = factor(Metric, 
+                         levels = c("FCE_INQUIRIES", "FCE_CLAIMS"),
+                         labels = c("Total FCE Inquiries", "Total FCE Claims")))
+```
+
+```{r part2-lineplot, fig.width=9, fig.height=5}
+p2_vol_line <- ggplot(part2_data, aes(x = FISCAL_YEAR, y = Count, color = Metric)) +
+  geom_line(linewidth = 1.2) +
+  geom_point(size = 3) +
+  scale_x_continuous(breaks = 2016:2025) +
+  scale_color_manual(values = c("Total FCE Inquiries" = "#0073C2FF", "Total FCE Claims" = "#EFC000FF")) +
+  theme_minimal() +
+  labs(
+    title = "FCE Volume Trend: Inquiries vs. Claims Over Time",
+    x = "Fiscal Year",
+    y = "Total Count",
+    color = "FCE Category"
+  ) +
+  theme(legend.position = "bottom")
+
+print(p2_vol_line)
+ggsave("../visuals/part_2_fce_volume_trend_line.png", plot = p2_vol_line, width = 9, height = 5, bg = "white")
+```
+
+```{r part2-barplot, fig.width=9, fig.height=5}
+p2_vol_bar <- ggplot(part2_data, aes(x = factor(FISCAL_YEAR), y = Count, fill = Metric)) +
+  geom_bar(stat = "identity", position = "dodge", color = "black", alpha = 0.8) +
+  scale_fill_manual(values = c("Total FCE Inquiries" = "#0073C2FF", "Total FCE Claims" = "#EFC000FF")) +
+  theme_minimal() +
+  labs(
+    title = "FCE Volume Funnel: Inquiries to Claims",
+    x = "Fiscal Year",
+    y = "Total Count",
+    fill = "FCE Category"
+  ) +
+  theme(legend.position = "bottom")
+
+print(p2_vol_bar)
+ggsave("../visuals/part_2_fce_volume_funnel_bar.png", plot = p2_vol_bar, width = 9, height = 5, bg = "white")
+```
+
+### 2B. FCE Proportion/Conversion Trend
+
+```{r part2-proportions, fig.width=9, fig.height=5}
+part2_rates <- cchr_data %>%
+  mutate(
+    FCE_INQUIRIES = ARREST_INQUIRIES + CONVICTION_INQUIRIES,
+    FCE_CLAIMS = ARREST_CLAIMS + CONVICTION_CLAIMS,
+    `FCE Claim Conversion Rate` = FCE_CLAIMS / FCE_INQUIRIES
+  ) %>%
+  select(FISCAL_YEAR, `FCE Claim Conversion Rate`)
+
+p2_conv_line <- ggplot(part2_rates, aes(x = FISCAL_YEAR, y = `FCE Claim Conversion Rate`)) +
+  geom_line(color = "#EFC000FF", linewidth = 1.2) +
+  geom_point(color = "#EFC000FF", size = 3) +
+  scale_x_continuous(breaks = 2016:2025) +
+  scale_y_continuous(labels = scales::percent_format(accuracy = 1)) +
+  theme_minimal() +
+  labs(
+    title = "FCE Conversion Rate Over Time",
+    subtitle = "Percentage of Fair Chance Employment inquiries that became finalized claims.",
+    x = "Fiscal Year",
+    y = "Conversion Rate (%)"
+  )
+
+print(p2_conv_line)
+ggsave("../visuals/part_2_fce_conversion_rate_line.png", plot = p2_conv_line, width = 9, height = 5, bg = "white")
+```
+
+
+
+
+
