@@ -37,7 +37,7 @@ part1_data <- cchr_data %>%
   ) %>%
   mutate(Metric = factor(Metric, 
                          levels = c("TOTAL_INQUIRIES", "PROTECTED_CLASS_INQUIRIES", "TOTAL_CLAIMS"),
-                         labels = c("Total Inquiries", "Protected Class Inquiries", "Total Claims")))
+                         labels = c("Total Inquiries", "Inquiries with Identified Protected Class", "Total Claims")))
 ```
 
 ```{r part1-lineplot, fig.width=9, fig.height=5}
@@ -63,7 +63,7 @@ p1_vol_bar <- ggplot(part1_data, aes(x = factor(FISCAL_YEAR), y = Count, fill = 
   geom_bar(stat = "identity", position = "dodge", color = "black", alpha = 0.8) +
   theme_minimal() +
   labs(
-    title = "Volume Funnel: Total Inquiries to Protected Class to Claims",
+    title = "Volume Funnel: Total Inquiries to Inquiries with Identified Protected Class to Claims",
     x = "Fiscal Year",
     y = "Total Count",
     fill = "Category"
@@ -79,10 +79,10 @@ ggsave("../visuals/part_1_volume_funnel_bar.png", plot = p1_vol_bar, width = 9, 
 ```{r part1-proportions, fig.width=9, fig.height=5}
 part1_rates <- cchr_data %>%
   mutate(
-    `Protected Inquiries (% of Total)` = PROTECTED_CLASS_INQUIRIES / TOTAL_INQUIRIES,
-    `Claims (% of Protected Inquiries)` = TOTAL_CLAIMS / PROTECTED_CLASS_INQUIRIES
+    `Inquiries with Identified Protected Class (% of Total Inquiries)` = PROTECTED_CLASS_INQUIRIES / TOTAL_INQUIRIES,
+    `Claims (% of Inquiries with Identified Protected Class)` = TOTAL_CLAIMS / PROTECTED_CLASS_INQUIRIES
   ) %>%
-  select(FISCAL_YEAR, `Protected Inquiries (% of Total)`, `Claims (% of Protected Inquiries)`) %>%
+  select(FISCAL_YEAR, `Inquiries with Identified Protected Class (% of Total Inquiries)`, `Claims (% of Inquiries with Identified Protected Class)`) %>%
   pivot_longer(cols = -FISCAL_YEAR, names_to = "Conversion_Type", values_to = "Rate")
 
 p1_conv_line <- ggplot(part1_rates, aes(x = FISCAL_YEAR, y = Rate, color = Conversion_Type)) +
@@ -90,12 +90,11 @@ p1_conv_line <- ggplot(part1_rates, aes(x = FISCAL_YEAR, y = Rate, color = Conve
   geom_point(size = 3) +
   scale_x_continuous(breaks = 2016:2025) +
   scale_y_continuous(labels = scales::percent_format(accuracy = 1)) + 
-  scale_color_manual(values = c("Protected Inquiries (% of Total)" = "#8B0000", 
-                                "Claims (% of Protected Inquiries)" = "#2E8B57")) +
+  scale_color_manual(values = c("Inquiries with Identified Protected Class (% of Total Inquiries)" = "#8B0000", 
+                                "Claims (% of Inquiries with Identified Protected Class)" = "#2E8B57")) +
   theme_minimal() +
   labs(
-    title = "Conversion Rates: Proportion of Inquiries Advancing Through the Funnel",
-    subtitle = "Tracking what % of inquiries are protected, and what % of protected inquiries become claims.",
+    title = "Conversion Rates: Advancing Through the Funnel",
     x = "Fiscal Year",
     y = "Conversion Rate (%)",
     color = "Proportion Metric"
@@ -104,6 +103,49 @@ p1_conv_line <- ggplot(part1_rates, aes(x = FISCAL_YEAR, y = Rate, color = Conve
 
 print(p1_conv_line)
 ggsave("../visuals/part_1_conversion_rate_line.png", plot = p1_conv_line, width = 9, height = 5, bg = "white")
+```
+
+### 1C. Dual-Axis: Volume and Proportions
+
+```{r part1-dual-axis, fig.width=10, fig.height=6}
+coeff <- 40000
+p1_dual <- ggplot(cchr_data, aes(x = FISCAL_YEAR)) +
+  geom_col(aes(y = TOTAL_INQUIRIES, fill = "Total Inquiries (Volume)"), alpha = 0.2) +
+  geom_line(aes(y = (PROTECTED_CLASS_INQUIRIES / TOTAL_INQUIRIES) * coeff, 
+                color = "Inquiries with Identified Protected Class (% of Total Inquiries)"), linewidth = 1.2) +
+  geom_point(aes(y = (PROTECTED_CLASS_INQUIRIES / TOTAL_INQUIRIES) * coeff, 
+                 color = "Inquiries with Identified Protected Class (% of Total Inquiries)"), size = 3) +
+  
+  geom_line(aes(y = (TOTAL_CLAIMS / TOTAL_INQUIRIES) * coeff, 
+                color = "Total Claims (% of Total Inquiries)"), linewidth = 1.2) +
+  geom_point(aes(y = (TOTAL_CLAIMS / TOTAL_INQUIRIES) * coeff, 
+                 color = "Total Claims (% of Total Inquiries)"), size = 3) +
+  
+  scale_x_continuous(breaks = 2016:2025) +
+  scale_y_continuous(
+    name = "Total Inquiries (Background Bars)",
+    sec.axis = sec_axis(~ . / coeff, name = "Percentage of Total Inquiries (Foreground Lines)", labels = scales::percent_format(accuracy = 1))
+  ) +
+  
+  scale_fill_manual(name = "", values = c("Total Inquiries (Volume)" = "black")) +
+  scale_color_manual(name = "", values = c("Inquiries with Identified Protected Class (% of Total Inquiries)" = "#d95f02", 
+                                           "Total Claims (% of Total Inquiries)" = "#1b9e77")) +
+  theme_minimal() +
+  labs(
+    title = "Inquiry Volume vs. Proportion Converted",
+    subtitle = "Bars show raw volume of inquiries, units on Left Axis. Lines show the % of total inquiries which were identified\nas having a protected class (orange) or converted to a claim (green), units on Right Axis.",
+    x = "Fiscal Year"
+  ) +
+  theme(
+    legend.position = "bottom",
+    axis.title.y.left = element_text(color = "grey40", face = "bold"),
+    axis.text.y.left = element_text(color = "grey40"),
+    axis.title.y.right = element_text(color = "black", face = "bold"),
+    axis.text.y.right = element_text(color = "black")
+  )
+
+print(p1_dual)
+ggsave("../visuals/part_1_dual_axis_volume_and_conversion.png", plot = p1_dual, width = 10, height = 6, bg = "white")
 ```
 
 ***
@@ -118,6 +160,10 @@ part2_data <- cchr_data %>%
     FCE_INQUIRIES = ARREST_INQUIRIES + CONVICTION_INQUIRIES,
     FCE_CLAIMS = ARREST_CLAIMS + CONVICTION_CLAIMS
   ) %>%
+  mutate(
+    FCE_INQUIRIES = ifelse(FISCAL_YEAR == 2022, NA, FCE_INQUIRIES),
+    FCE_CLAIMS = ifelse(FISCAL_YEAR == 2022, NA, FCE_CLAIMS)
+  ) %>%
   select(FISCAL_YEAR, FCE_INQUIRIES, FCE_CLAIMS) %>%
   pivot_longer(
     cols = -FISCAL_YEAR, 
@@ -131,8 +177,8 @@ part2_data <- cchr_data %>%
 
 ```{r part2-lineplot, fig.width=9, fig.height=5}
 p2_vol_line <- ggplot(part2_data, aes(x = FISCAL_YEAR, y = Count, color = Metric)) +
-  geom_line(linewidth = 1.2) +
-  geom_point(size = 3) +
+  geom_line(linewidth = 1.2, na.rm = TRUE) +
+  geom_point(size = 3, na.rm = TRUE) +
   scale_x_continuous(breaks = 2016:2025) +
   scale_color_manual(values = c("Total FCE Inquiries" = "#0073C2FF", "Total FCE Claims" = "#EFC000FF")) +
   theme_minimal() +
@@ -140,9 +186,13 @@ p2_vol_line <- ggplot(part2_data, aes(x = FISCAL_YEAR, y = Count, color = Metric
     title = "FCE Volume Trend: Inquiries vs. Claims Over Time",
     x = "Fiscal Year",
     y = "Total Count",
-    color = "FCE Category"
+    color = "FCE Category",
+    caption = "*Note: Data for 2022 has been omitted. An extreme outlier in 2022 FCE inquiries (~600) heavily skewed the visual scale."
   ) +
-  theme(legend.position = "bottom")
+  theme(
+    legend.position = "bottom",
+    plot.caption = element_text(hjust = 0, face = "italic", color = "grey40", margin = margin(t = 15))
+  )
 
 print(p2_vol_line)
 ggsave("../visuals/part_2_fce_volume_trend_line.png", plot = p2_vol_line, width = 9, height = 5, bg = "white")
@@ -150,16 +200,20 @@ ggsave("../visuals/part_2_fce_volume_trend_line.png", plot = p2_vol_line, width 
 
 ```{r part2-barplot, fig.width=9, fig.height=5}
 p2_vol_bar <- ggplot(part2_data, aes(x = factor(FISCAL_YEAR), y = Count, fill = Metric)) +
-  geom_bar(stat = "identity", position = "dodge", color = "black", alpha = 0.8) +
+  geom_bar(stat = "identity", position = "dodge", color = "black", alpha = 0.8, na.rm = TRUE) +
   scale_fill_manual(values = c("Total FCE Inquiries" = "#0073C2FF", "Total FCE Claims" = "#EFC000FF")) +
   theme_minimal() +
   labs(
     title = "FCE Volume Funnel: Inquiries to Claims",
     x = "Fiscal Year",
     y = "Total Count",
-    fill = "FCE Category"
+    fill = "FCE Category",
+    caption = "*Note: Data for 2022 has been omitted. An extreme outlier in 2022 FCE inquiries (~600) heavily skewed the visual scale."
   ) +
-  theme(legend.position = "bottom")
+  theme(
+    legend.position = "bottom",
+    plot.caption = element_text(hjust = 0, face = "italic", color = "grey40", margin = margin(t = 15))
+  )
 
 print(p2_vol_bar)
 ggsave("../visuals/part_2_fce_volume_funnel_bar.png", plot = p2_vol_bar, width = 9, height = 5, bg = "white")
@@ -174,11 +228,14 @@ part2_rates <- cchr_data %>%
     FCE_CLAIMS = ARREST_CLAIMS + CONVICTION_CLAIMS,
     `FCE Claim Conversion Rate` = FCE_CLAIMS / FCE_INQUIRIES
   ) %>%
+  mutate(
+    `FCE Claim Conversion Rate` = ifelse(FISCAL_YEAR == 2022, NA, `FCE Claim Conversion Rate`)
+  ) %>%
   select(FISCAL_YEAR, `FCE Claim Conversion Rate`)
 
 p2_conv_line <- ggplot(part2_rates, aes(x = FISCAL_YEAR, y = `FCE Claim Conversion Rate`)) +
-  geom_line(color = "#EFC000FF", linewidth = 1.2) +
-  geom_point(color = "#EFC000FF", size = 3) +
+  geom_line(color = "#EFC000FF", linewidth = 1.2, na.rm = TRUE) +
+  geom_point(color = "#EFC000FF", size = 3, na.rm = TRUE) +
   scale_x_continuous(breaks = 2016:2025) +
   scale_y_continuous(labels = scales::percent_format(accuracy = 1)) +
   theme_minimal() +
@@ -186,7 +243,11 @@ p2_conv_line <- ggplot(part2_rates, aes(x = FISCAL_YEAR, y = `FCE Claim Conversi
     title = "FCE Conversion Rate Over Time",
     subtitle = "Percentage of Fair Chance Employment inquiries that became finalized claims.",
     x = "Fiscal Year",
-    y = "Conversion Rate (%)"
+    y = "Conversion Rate (%)",
+    caption = "*Note: Data for 2022 has been omitted. An extreme volume outlier in 2022 artificially deflated the conversion rate."
+  ) +
+  theme(
+    plot.caption = element_text(hjust = 0, face = "italic", color = "grey40", margin = margin(t = 15))
   )
 
 print(p2_conv_line)
